@@ -1,7 +1,6 @@
 # PROMPT: Create a production-ready docker-compose.yml to orchestrate the API and Dashboard.
 # CHANGES MADE: Implemented compose file with api service, persistent volume mapping for databases, and exposed ports.
 
-version: '3.8'
 
 services:
   api:
