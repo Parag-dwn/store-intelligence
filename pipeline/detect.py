@@ -40,7 +40,7 @@ def process_video(video_path: str, store_id: str, camera_id: str, output_file: s
         frame_interval = max(1, int(round(fps / target_fps)))
         print(f"Sampling every {frame_interval} frames to target {target_fps} FPS (Video FPS: {fps:.2f})")
     
-    current_timestamp = start_time.isoformat() + "Z"
+    current_timestamp = start_time.isoformat().replace("+00:00", "Z")
     
     # Process video frame by frame
     while cap.isOpened():
@@ -54,7 +54,7 @@ def process_video(video_path: str, store_id: str, camera_id: str, output_file: s
             
         current_time_ms = int((frame_count / fps) * 1000)
         # Simulated ISO timestamp for this frame
-        current_timestamp = (start_time + timedelta(milliseconds=current_time_ms)).isoformat() + "Z"
+        current_timestamp = (start_time + timedelta(milliseconds=current_time_ms)).isoformat().replace("+00:00", "Z")
         
         # Run YOLOv8 tracking, persist=True is important for ByteTrack
         results = model.track(frame, persist=True, classes=[0], verbose=False) # class 0 is person

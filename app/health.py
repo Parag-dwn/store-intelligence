@@ -14,8 +14,12 @@ async def get_health():
             rows = await cursor.fetchall()
             now = datetime.now(timezone.utc)
             for r in rows:
-                if r['last_event']:
-                    last_time = datetime.fromisoformat(r['last_event'].replace('Z', '+00:00'))
+                    ts = r['last_event']
+                    if ts.endswith('+00:00Z'):
+                        ts = ts[:-1]
+                    elif ts.endswith('Z'):
+                        ts = ts.replace('Z', '+00:00')
+                    last_time = datetime.fromisoformat(ts)
                     lag_mins = (now - last_time).total_seconds() / 60
                     if lag_mins > 10:
                         status["warnings"].append(f"STALE_FEED: Store {r['store_id']} lag is {round(lag_mins, 1)} minutes.")

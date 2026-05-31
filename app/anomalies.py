@@ -40,7 +40,12 @@ async def get_anomalies(store_id: str):
         now = datetime.now(timezone.utc)
         for r in rows:
             if r['last_visit']:
-                last_time = datetime.fromisoformat(r['last_visit'].replace('Z', '+00:00'))
+                ts = r['last_visit']
+                if ts.endswith('+00:00Z'):
+                    ts = ts[:-1]
+                elif ts.endswith('Z'):
+                    ts = ts.replace('Z', '+00:00')
+                last_time = datetime.fromisoformat(ts)
                 if (now - last_time).total_seconds() > 1800: # 30 mins
                     anomalies.append({
                         "type": "DEAD_ZONE",
