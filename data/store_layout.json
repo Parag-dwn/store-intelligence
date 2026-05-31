@@ -1,0 +1,55 @@
+{
+  "store_id": "STORE_BLR_002",
+  "name": "Apex Retail - Bangalore 02",
+  "open_hours": {
+    "start": "10:00:00",
+    "end": "22:00:00"
+  },
+  "cameras": [
+    {
+      "camera_id": "CAM_ENTRY_01",
+      "type": "entry",
+      "resolution": [1920, 1080],
+      "zones": [
+        {
+          "zone_id": "ENTRY_THRESHOLD",
+          "polygon": [[0, 900], [1920, 900], [1920, 1080], [0, 1080]]
+        }
+      ]
+    },
+    {
+      "camera_id": "CAM_FLOOR_01",
+      "type": "floor",
+      "resolution": [1920, 1080],
+      "zones": [
+        {
+          "zone_id": "SKINCARE",
+          "polygon": [[100, 100], [600, 100], [600, 600], [100, 600]]
+        },
+        {
+          "zone_id": "HAIRCARE",
+          "polygon": [[700, 100], [1200, 100], [1200, 600], [700, 600]]
+        },
+        {
+          "zone_id": "MAKEUP",
+          "polygon": [[1300, 100], [1800, 100], [1800, 600], [1300, 600]]
+        }
+      ]
+    },
+    {
+      "camera_id": "CAM_BILLING_01",
+      "type": "billing",
+      "resolution": [1920, 1080],
+      "zones": [
+        {
+          "zone_id": "BILLING_QUEUE",
+          "polygon": [[500, 200], [1000, 200], [1000, 900], [500, 900]]
+        },
+        {
+          "zone_id": "BILLING_COUNTER",
+          "polygon": [[1100, 200], [1500, 200], [1500, 900], [1100, 900]]
+        }
+      ]
+    }
+  ]
+}

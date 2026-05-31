@@ -1,0 +1,19 @@
+# PROMPT: Create a production-ready docker-compose.yml to orchestrate the API and Dashboard.
+# CHANGES MADE: Implemented compose file with api service, persistent volume mapping for databases, and exposed ports.
+
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./store_intelligence.db:/app/store_intelligence.db
+      - ./data:/app/data
+      - ./output:/app/output
+    environment:
+      - ENV=production
+    restart: always
