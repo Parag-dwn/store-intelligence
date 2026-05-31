@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.database import init_db
 from contextlib import asynccontextmanager
 
@@ -33,6 +34,10 @@ app.include_router(funnel_router)
 app.include_router(heatmap_router)
 app.include_router(anomalies_router)
 app.include_router(health_router)
+
+# Mount the live dashboard
+app.mount("/dashboard", StaticFiles(directory="dashboard", html=True), name="dashboard")
+
 
 @app.get("/")
 async def root():

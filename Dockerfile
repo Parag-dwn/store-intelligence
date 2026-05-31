@@ -32,6 +32,7 @@ ENV PYTHONUNBUFFERED=1
 COPY app/ ./app/
 COPY data/ ./data/
 COPY pipeline/ ./pipeline/
+COPY dashboard/ ./dashboard/
 
 EXPOSE 8000
 

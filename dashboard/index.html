@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Intelligence — Live Dashboard</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Top Offline/Status Indicator -->
+    <div id="status-bar" class="status-connecting">
+        <span id="status-text"><i class="fa-solid fa-circle-notch fa-spin"></i> Connecting to Store Intelligence API...</span>
+    </div>
+
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-left">
+                <div class="brand">
+                    <i class="fa-solid fa-eye-low-vision logo-icon"></i>
+                    <h1>APEX<span>INTELLIGENCE</span></h1>
+                </div>
+                <p class="subtitle">Real-time Retail Analytics & Behavioral Insights</p>
+            </div>
+            <div class="header-right">
+                <div class="store-badge">
+                    <span class="pulse-dot"></span>
+                    <span class="store-name">STORE: <strong id="store-id-display">STORE_BLR_002</strong></span>
+                </div>
+                <div class="refresh-indicator">
+                    <i class="fa-solid fa-arrows-rotate refresh-icon" id="sync-icon"></i>
+                    <span id="last-updated">Updating live...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- KPI Grid -->
+        <section class="kpi-grid">
+            <!-- Unique Visitors -->
+            <div class="kpi-card glassmorphic">
+                <div class="kpi-icon-wrapper visitor-theme">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+                <div class="kpi-content">
+                    <h3>Shoppers Today</h3>
+                    <div class="kpi-value" id="kpi-visitors">0</div>
+                    <p class="kpi-meta">Excluding staff members</p>
+                </div>
+            </div>
+
+            <!-- Conversion Rate -->
+            <div class="kpi-card glassmorphic">
+                <div class="kpi-icon-wrapper conversion-theme">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                </div>
+                <div class="kpi-content">
+                    <h3>Conversion Rate</h3>
+                    <div class="kpi-value" id="kpi-conversion">0.00%</div>
+                    <p class="kpi-meta">POS correlated purchases</p>
+                </div>
+            </div>
+
+            <!-- Queue Depth -->
+            <div class="kpi-card glassmorphic">
+                <div class="kpi-icon-wrapper queue-theme">
+                    <i class="fa-solid fa-people-arrows"></i>
+                </div>
+                <div class="kpi-content">
+                    <h3>Active Queue Depth</h3>
+                    <div class="kpi-value" id="kpi-queue">0</div>
+                    <p class="kpi-meta">Billing desk line length</p>
+                </div>
+            </div>
+
+            <!-- Abandonment Rate -->
+            <div class="kpi-card glassmorphic">
+                <div class="kpi-icon-wrapper abandon-theme">
+                    <i class="fa-solid fa-user-minus"></i>
+                </div>
+                <div class="kpi-content">
+                    <h3>Queue Abandonment</h3>
+                    <div class="kpi-value" id="kpi-abandon">0.00%</div>
+                    <p class="kpi-meta">Today's checkout drop-outs</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Analytics Visualizations Section -->
+        <main class="analytics-layout">
+            <!-- Left Panel: Funnel and Heatmap -->
+            <div class="analytics-left">
+                <!-- Funnel Card -->
+                <div class="chart-card glassmorphic">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-filter"></i> Customer Conversion Funnel</h2>
+                        <span class="card-tag">Session Funnel</span>
+                    </div>
+                    <div class="funnel-container" id="funnel-bars-container">
+                        <!-- Dynamically filled by JS -->
+                    </div>
+                </div>
+
+                <!-- Heatmap/Zone Popularity Card -->
+                <div class="chart-card glassmorphic">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-fire"></i> Zone Density & Lingering Heatmap</h2>
+                        <span class="card-tag" id="confidence-badge">Validating...</span>
+                    </div>
+                    <div class="heatmap-container" id="heatmap-list">
+                        <!-- Dynamically filled by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Chart and Active Anomalies -->
+            <div class="analytics-right">
+                <!-- Dwell Time Bar Chart -->
+                <div class="chart-card glassmorphic">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-chart-column"></i> Average Dwell Duration (seconds)</h2>
+                        <span class="card-tag">Zone Dwell Time</span>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="dwellChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Anomalies Card -->
+                <div class="chart-card glassmorphic anomalies-card">
+                    <div class="card-header border-bottom">
+                        <h2><i class="fa-solid fa-triangle-exclamation text-warning"></i> Active Store Anomalies</h2>
+                        <span class="anomalies-count" id="anomaly-badge">0 Alerts</span>
+                    </div>
+                    <div class="anomalies-list" id="anomalies-container">
+                        <div class="anomaly-empty">
+                            <i class="fa-solid fa-circle-check text-success"></i>
+                            <p>All store operations running smoothly. No active anomalies.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Script -->
+    <script src="app.js"></script>
+</body>
+</html>
