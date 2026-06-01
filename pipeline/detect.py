@@ -134,7 +134,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--video", type=str, required=True, help="Path to video file")
-    parser.add_argument("--store", type=str, default="STORE_BLR_002")
+    parser.add_argument("--store", type=str, default="ST1008")
     parser.add_argument("--camera", type=str, default="CAM_ENTRY_01")
     parser.add_argument("--output", type=str, default="output/events.jsonl")
     parser.add_argument("--target-fps", type=float, default=None, help="Target frames per second to process")

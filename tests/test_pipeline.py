@@ -135,7 +135,7 @@ def test_process_video_sampling_and_cleanup(MockZoneClassifier, MockEventEmitter
     MockZoneClassifier.return_value = mock_classifier
     
     # Run process_video with target_fps = 5.0 (sampling interval = 3)
-    process_video("dummy_path.mp4", "STORE_BLR_002", "CAM_ENTRY_01", "dummy_output.jsonl", target_fps=5.0)
+    process_video("dummy_path.mp4", "ST1008", "CAM_ENTRY_01", "dummy_output.jsonl", target_fps=5.0)
     
     # We had 4 frames. Sampling every 3 frames means frame 3 should be processed.
     # Total calls to model.track should be 1 (frame 3, 1-indexed) because:

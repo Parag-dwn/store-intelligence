@@ -60,6 +60,33 @@ async def init_db():
         
         await db.commit()
 
+async def get_target_date(db, store_id: str, date_param: str = None) -> str:
+    """
+    Dynamically resolve the date to query metrics for.
+    If date_param is provided, it is returned.
+    If not, it queries the database for the latest recorded event date.
+    If that is empty, it queries the database for the latest POS transaction date.
+    If both are empty, it defaults to today's system date (YYYY-MM-DD).
+    """
+    if date_param:
+        return date_param
+    
+    # Query latest date from events
+    cursor = await db.execute("SELECT date(MAX(timestamp)) as max_date FROM events WHERE store_id = ?", (store_id,))
+    row = await cursor.fetchone()
+    if row and row['max_date']:
+        return row['max_date']
+        
+    # Query latest date from POS transactions
+    cursor = await db.execute("SELECT date(MAX(timestamp)) as max_date FROM pos_transactions WHERE store_id = ?", (store_id,))
+    row = await cursor.fetchone()
+    if row and row['max_date']:
+        return row['max_date']
+        
+    # Default fallback to today's date
+    import datetime
+    return datetime.date.today().isoformat()
+
 if __name__ == "__main__":
     import asyncio
     asyncio.run(init_db())

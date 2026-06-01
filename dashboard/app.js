@@ -1,6 +1,6 @@
 /* Store Intelligence Live Dashboard — Dynamic Logic Engine */
 
-const STORE_ID = "STORE_BLR_002";
+const STORE_ID = "ST1008";
 const BASE_URL = "http://localhost:8000";
 const POLLING_INTERVAL_MS = 5000;
 

@@ -1,47 +1,50 @@
 from fastapi import APIRouter
-from app.database import get_db
+from app.database import get_db, get_target_date
 
 router = APIRouter()
 
 @router.get("/stores/{store_id}/funnel", summary="Get conversion funnel metrics")
-async def get_funnel(store_id: str):
+async def get_funnel(store_id: str, date: str = None):
     async with await get_db() as db:
-        # 1. Entry: Unique sessions (visitors) today
+        # Resolve dynamic target date
+        target_date = await get_target_date(db, store_id, date)
+
+        # 1. Entry: Unique sessions (visitors) on target date
         cursor = await db.execute("""
             SELECT COUNT(DISTINCT visitor_id) as count 
             FROM events 
             WHERE store_id = ? AND event_type = 'ENTRY' AND is_staff = 0
-            AND date(timestamp) = date('now')
-        """, (store_id,))
+            AND date(timestamp) = ?
+        """, (store_id, target_date))
         row = await cursor.fetchone()
         entries = row['count'] if row else 0
 
-        # 2. Zone Visit: Visitors who had at least one ZONE_ENTER or ZONE_DWELL
+        # 2. Zone Visit: Visitors who had at least one ZONE_ENTER or ZONE_DWELL on target date
         cursor = await db.execute("""
             SELECT COUNT(DISTINCT visitor_id) as count 
             FROM events 
             WHERE store_id = ? AND event_type IN ('ZONE_ENTER', 'ZONE_DWELL') 
-            AND is_staff = 0 AND date(timestamp) = date('now')
-        """, (store_id,))
+            AND is_staff = 0 AND date(timestamp) = ?
+        """, (store_id, target_date))
         row = await cursor.fetchone()
         zone_visits = row['count'] if row else 0
 
-        # 3. Billing Queue: Visitors who generated BILLING_QUEUE_JOIN
+        # 3. Billing Queue: Visitors who generated BILLING_QUEUE_JOIN on target date
         cursor = await db.execute("""
             SELECT COUNT(DISTINCT visitor_id) as count 
             FROM events 
             WHERE store_id = ? AND event_type = 'BILLING_QUEUE_JOIN' 
-            AND is_staff = 0 AND date(timestamp) = date('now')
-        """, (store_id,))
+            AND is_staff = 0 AND date(timestamp) = ?
+        """, (store_id, target_date))
         row = await cursor.fetchone()
         billing_queues = row['count'] if row else 0
 
-        # 4. Purchases: Count of pos_transactions
+        # 4. Purchases: Count of pos_transactions on target date
         cursor = await db.execute("""
             SELECT COUNT(*) as tx_count 
             FROM pos_transactions 
-            WHERE store_id = ? AND date(timestamp) = date('now')
-        """, (store_id,))
+            WHERE store_id = ? AND date(timestamp) = ?
+        """, (store_id, target_date))
         row = await cursor.fetchone()
         purchases = row['tx_count'] if row else 0
 

@@ -27,7 +27,7 @@ async def test_events_ingestion_and_idempotency():
         events = [
             {
                 "event_id": event_id,
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_ENTRY_01",
                 "visitor_id": "VIS_abc123",
                 "event_type": "ENTRY",
@@ -65,7 +65,7 @@ async def test_metrics_calculation_endpoints():
             # Customer Entry
             {
                 "event_id": "E1",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_ENTRY_01",
                 "visitor_id": customer_visitor,
                 "event_type": "ENTRY",
@@ -76,7 +76,7 @@ async def test_metrics_calculation_endpoints():
             # Staff Entry (should be ignored in customer metrics)
             {
                 "event_id": "E2",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_ENTRY_01",
                 "visitor_id": staff_visitor,
                 "event_type": "ENTRY",
@@ -87,7 +87,7 @@ async def test_metrics_calculation_endpoints():
             # Customer Zone Dwell
             {
                 "event_id": "E3",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_FLOOR_01",
                 "visitor_id": customer_visitor,
                 "event_type": "ZONE_DWELL",
@@ -100,7 +100,7 @@ async def test_metrics_calculation_endpoints():
             # Customer Zone Enter for Billing Queue
             {
                 "event_id": "E3_5",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_BILLING_01",
                 "visitor_id": customer_visitor,
                 "event_type": "ZONE_ENTER",
@@ -112,7 +112,7 @@ async def test_metrics_calculation_endpoints():
             # Customer Queue Join (Queue depth = 3)
             {
                 "event_id": "E4",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_BILLING_01",
                 "visitor_id": customer_visitor,
                 "event_type": "BILLING_QUEUE_JOIN",
@@ -125,7 +125,7 @@ async def test_metrics_calculation_endpoints():
             # Customer Queue Abandon
             {
                 "event_id": "E5",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_BILLING_01",
                 "visitor_id": customer_visitor,
                 "event_type": "BILLING_QUEUE_ABANDON",
@@ -144,12 +144,12 @@ async def test_metrics_calculation_endpoints():
         async with await get_db() as db:
             await db.execute("""
                 INSERT INTO pos_transactions (transaction_id, store_id, timestamp, basket_value_inr) 
-                VALUES ('TXN_1', 'STORE_BLR_002', ?, 1250.00)
+                VALUES ('TXN_1', 'ST1008', ?, 1250.00)
             """, (timestamp_today,))
             await db.commit()
             
         # 1. Fetch metrics
-        metrics_res = await ac.get("/stores/STORE_BLR_002/metrics")
+        metrics_res = await ac.get("/stores/ST1008/metrics")
         assert metrics_res.status_code == 200
         metrics = metrics_res.json()
         
@@ -160,7 +160,7 @@ async def test_metrics_calculation_endpoints():
         assert metrics["abandonment_rate"] == 1.0 # 1 abandon / 1 join
         
         # 2. Fetch Funnel
-        funnel_res = await ac.get("/stores/STORE_BLR_002/funnel")
+        funnel_res = await ac.get("/stores/ST1008/funnel")
         assert funnel_res.status_code == 200
         funnel_data = funnel_res.json()["funnel"]
         
@@ -171,7 +171,7 @@ async def test_metrics_calculation_endpoints():
         assert stages["Purchase"] == 1
         
         # 3. Fetch Heatmap
-        heatmap_res = await ac.get("/stores/STORE_BLR_002/heatmap")
+        heatmap_res = await ac.get("/stores/ST1008/heatmap")
         assert heatmap_res.status_code == 200
         heatmap_data = heatmap_res.json()
         assert heatmap_data["total_sessions"] == 1

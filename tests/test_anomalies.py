@@ -11,7 +11,7 @@ from app.database import get_db
 async def test_anomalies_no_anomalies_basic():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         # Fetch anomalies for store with no data or low queue depth
-        response = await ac.get("/stores/STORE_BLR_002/anomalies")
+        response = await ac.get("/stores/ST1008/anomalies")
         assert response.status_code == 200
         data = response.json()
         # Should have at least CONVERSION_DROP (which is default INFO check in the code)
@@ -30,7 +30,7 @@ async def test_anomalies_billing_queue_spike():
         events = [
             {
                 "event_id": "EA_1",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_BILLING_01",
                 "visitor_id": "VIS_spike1",
                 "event_type": "BILLING_QUEUE_JOIN",
@@ -46,7 +46,7 @@ async def test_anomalies_billing_queue_spike():
         assert ingest_res.status_code == 200
         
         # Fetch anomalies
-        response = await ac.get("/stores/STORE_BLR_002/anomalies")
+        response = await ac.get("/stores/ST1008/anomalies")
         assert response.status_code == 200
         data = response.json()
         anomalies = data["anomalies"]
@@ -67,7 +67,7 @@ async def test_anomalies_dead_zone():
         events = [
             {
                 "event_id": "EA_2",
-                "store_id": "STORE_BLR_002",
+                "store_id": "ST1008",
                 "camera_id": "CAM_FLOOR_01",
                 "visitor_id": "VIS_dead1",
                 "event_type": "ZONE_ENTER",
@@ -82,7 +82,7 @@ async def test_anomalies_dead_zone():
         assert ingest_res.status_code == 200
         
         # Fetch anomalies
-        response = await ac.get("/stores/STORE_BLR_002/anomalies")
+        response = await ac.get("/stores/ST1008/anomalies")
         assert response.status_code == 200
         data = response.json()
         anomalies = data["anomalies"]

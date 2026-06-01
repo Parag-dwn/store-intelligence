@@ -14,7 +14,7 @@ This reference guide provides a complete mapping of all functions in the Store I
 *   **Purpose**: Orchestrates the frame-by-frame processing of a CCTV video feed. It coordinates YOLOv8 person detection, ByteTrack tracking, upper-torso uniform checking, and polygon zone mapping to construct behavioral events.
 *   **Parameters**:
     *   `video_path` (`str`): Absolute or relative filesystem path to the target `.mp4` video file.
-    *   `store_id` (`str`): Unique identifier of the store (e.g., `'STORE_BLR_002'`).
+    *   `store_id` (`str`): Unique identifier of the store (e.g., `'ST1008'`).
     *   `camera_id` (`str`): Unique identifier of the camera feed (e.g., `'CAM_ENTRY_01'`).
     *   `output_file` (`str`): Path to save the output JSONL file (e.g., `'output/events.jsonl'`).
     *   `target_fps` (`float`, optional): Max processing frame rate. Used to skip frames and optimize CPU performance. Defaults to `None` (processes all frames).
@@ -276,8 +276,8 @@ uvicorn app.main:app --reload --port 8000
 
 #### Verifying API Endpoints
 *   **Interactive Documentation**: Open your browser and navigate to `http://127.0.0.1:8000/docs` to test endpoints interactively.
-*   **Retrieve Real-Time Metrics**: Visit `http://127.0.0.1:8000/stores/STORE_BLR_002/metrics` to view today's aggregated KPIs.
-*   **Retrieve Anomalies**: Visit `http://127.0.0.1:8000/stores/STORE_BLR_002/anomalies` to see active alerts.
+*   **Retrieve Real-Time Metrics**: Visit `http://127.0.0.1:8000/stores/ST1008/metrics` to view today's aggregated KPIs.
+*   **Retrieve Anomalies**: Visit `http://127.0.0.1:8000/stores/ST1008/anomalies` to see active alerts.
 
 ---
 
