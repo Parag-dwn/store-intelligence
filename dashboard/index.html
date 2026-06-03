@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Store Intelligence — Live Dashboard</title>
+    <meta name="description" content="Real-time retail analytics dashboard: visitor counts, conversion funnels, zone heatmaps, anomaly detection, and system health for store intelligence operations.">
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +17,7 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <!-- Top Offline/Status Indicator -->
+    <!-- Top Status Indicator Bar -->
     <div id="status-bar" class="status-connecting">
         <span id="status-text"><i class="fa-solid fa-circle-notch fa-spin"></i> Connecting to Store Intelligence API...</span>
     </div>
@@ -29,16 +30,26 @@
                     <i class="fa-solid fa-eye-low-vision logo-icon"></i>
                     <h1>APEX<span>INTELLIGENCE</span></h1>
                 </div>
-                <p class="subtitle">Real-time Retail Analytics & Behavioral Insights</p>
+                <p class="subtitle">Real-time Retail Analytics &amp; Behavioral Insights</p>
             </div>
             <div class="header-right">
-                <div class="store-selector-wrapper">
-                    <span class="pulse-dot"></span>
+                <!-- Store Selector -->
+                <div class="store-selector-wrapper" title="Select active store">
+                    <span class="pulse-dot" id="live-pulse"></span>
                     <i class="fa-solid fa-store selector-icon"></i>
-                    <select id="store-selector" class="store-select-dropdown">
+                    <select id="store-selector" class="store-select-dropdown" aria-label="Store Selector">
                         <option value="ST1008">ST1008</option>
                     </select>
                 </div>
+                <!-- Date Selector -->
+                <div class="date-selector-wrapper" title="Filter by date (blank = latest data day)">
+                    <i class="fa-solid fa-calendar-days selector-icon"></i>
+                    <input type="date" id="date-selector" class="date-input" aria-label="Date Filter">
+                    <button id="clear-date-btn" class="clear-date-btn" title="Reset to latest day">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+                <!-- Refresh Indicator -->
                 <div class="refresh-indicator">
                     <i class="fa-solid fa-arrows-rotate refresh-icon" id="sync-icon"></i>
                     <span id="last-updated">Updating live...</span>
@@ -46,8 +57,23 @@
             </div>
         </header>
 
+        <!-- System Health Banner -->
+        <div id="health-panel" class="health-panel glassmorphic" style="display:none;">
+            <div class="health-header">
+                <span class="health-label">
+                    <i class="fa-solid fa-server"></i>
+                    System Health
+                </span>
+                <div class="health-badges">
+                    <span id="health-db-badge" class="health-badge"></span>
+                    <span id="health-status-badge" class="health-badge"></span>
+                </div>
+            </div>
+            <div id="health-warnings" class="health-warnings-list"></div>
+        </div>
+
         <!-- KPI Grid -->
-        <section class="kpi-grid">
+        <section class="kpi-grid" aria-label="Key Performance Indicators">
             <!-- Unique Visitors -->
             <div class="kpi-card glassmorphic">
                 <div class="kpi-icon-wrapper visitor-theme">
@@ -55,8 +81,32 @@
                 </div>
                 <div class="kpi-content">
                     <h3>Shoppers Today</h3>
-                    <div class="kpi-value" id="kpi-visitors">0</div>
-                    <p class="kpi-meta">Excluding staff members</p>
+                    <div class="kpi-value" id="kpi-visitors">—</div>
+                    <p class="kpi-meta">Unique visitors excl. staff</p>
+                </div>
+            </div>
+
+            <!-- Total Sessions -->
+            <div class="kpi-card glassmorphic">
+                <div class="kpi-icon-wrapper session-theme">
+                    <i class="fa-solid fa-person-walking"></i>
+                </div>
+                <div class="kpi-content">
+                    <h3>Total Sessions</h3>
+                    <div class="kpi-value" id="kpi-sessions">—</div>
+                    <p class="kpi-meta">Including re-entries</p>
+                </div>
+            </div>
+
+            <!-- POS Transactions -->
+            <div class="kpi-card glassmorphic">
+                <div class="kpi-icon-wrapper pos-theme">
+                    <i class="fa-solid fa-receipt"></i>
+                </div>
+                <div class="kpi-content">
+                    <h3>POS Transactions</h3>
+                    <div class="kpi-value" id="kpi-transactions">—</div>
+                    <p class="kpi-meta">Completed purchases</p>
                 </div>
             </div>
 
@@ -67,8 +117,8 @@
                 </div>
                 <div class="kpi-content">
                     <h3>Conversion Rate</h3>
-                    <div class="kpi-value" id="kpi-conversion">0.00%</div>
-                    <p class="kpi-meta">POS correlated purchases</p>
+                    <div class="kpi-value" id="kpi-conversion">—</div>
+                    <p class="kpi-meta">POS-correlated purchases</p>
                 </div>
             </div>
 
@@ -79,7 +129,7 @@
                 </div>
                 <div class="kpi-content">
                     <h3>Active Queue Depth</h3>
-                    <div class="kpi-value" id="kpi-queue">0</div>
+                    <div class="kpi-value" id="kpi-queue">—</div>
                     <p class="kpi-meta">Billing desk line length</p>
                 </div>
             </div>
@@ -91,67 +141,104 @@
                 </div>
                 <div class="kpi-content">
                     <h3>Queue Abandonment</h3>
-                    <div class="kpi-value" id="kpi-abandon">0.00%</div>
+                    <div class="kpi-value" id="kpi-abandon">—</div>
                     <p class="kpi-meta">Today's checkout drop-outs</p>
                 </div>
             </div>
         </section>
 
         <!-- Analytics Visualizations Section -->
-        <main class="analytics-layout">
-            <!-- Left Panel: Funnel and Heatmap -->
+        <main class="analytics-layout" aria-label="Analytics Visualizations">
+            <!-- Left Column -->
             <div class="analytics-left">
-                <!-- Funnel Card -->
+
+                <!-- Conversion Funnel -->
                 <div class="chart-card glassmorphic">
                     <div class="card-header">
                         <h2><i class="fa-solid fa-filter"></i> Customer Conversion Funnel</h2>
                         <span class="card-tag">Session Funnel</span>
                     </div>
                     <div class="funnel-container" id="funnel-bars-container">
-                        <!-- Dynamically filled by JS -->
+                        <div class="skeleton-loader">
+                            <div class="skeleton-row"></div>
+                            <div class="skeleton-row"></div>
+                            <div class="skeleton-row"></div>
+                            <div class="skeleton-row"></div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Heatmap/Zone Popularity Card -->
+                <!-- Zone Heatmap -->
                 <div class="chart-card glassmorphic">
                     <div class="card-header">
-                        <h2><i class="fa-solid fa-fire"></i> Zone Density & Lingering Heatmap</h2>
-                        <span class="card-tag" id="confidence-badge">Validating...</span>
+                        <h2><i class="fa-solid fa-fire"></i> Zone Density &amp; Lingering Heatmap</h2>
+                        <div class="heatmap-header-right">
+                            <span class="kpi-meta" id="heatmap-sessions-label"></span>
+                            <span class="card-tag" id="confidence-badge">Validating...</span>
+                        </div>
                     </div>
                     <div class="heatmap-container" id="heatmap-list">
-                        <!-- Dynamically filled by JS -->
+                        <div class="skeleton-loader">
+                            <div class="skeleton-row"></div>
+                            <div class="skeleton-row"></div>
+                            <div class="skeleton-row"></div>
+                        </div>
                     </div>
                 </div>
+
             </div>
 
-            <!-- Right Panel: Chart and Active Anomalies -->
+            <!-- Right Column -->
             <div class="analytics-right">
-                <!-- Dwell Time Bar Chart -->
+
+                <!-- Dwell Time Chart -->
                 <div class="chart-card glassmorphic">
                     <div class="card-header">
-                        <h2><i class="fa-solid fa-chart-column"></i> Average Dwell Duration (seconds)</h2>
-                        <span class="card-tag">Zone Dwell Time</span>
+                        <h2><i class="fa-solid fa-chart-column"></i> Avg Dwell Duration by Zone</h2>
+                        <span class="card-tag">Zone Dwell (seconds)</span>
                     </div>
                     <div class="canvas-wrapper">
-                        <canvas id="dwellChart"></canvas>
+                        <canvas id="dwellChart" aria-label="Average dwell time per zone bar chart"></canvas>
                     </div>
                 </div>
 
-                <!-- Anomalies Card -->
+                <!-- Funnel Stage Chart (Doughnut) -->
+                <div class="chart-card glassmorphic">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-chart-pie"></i> Funnel Stage Breakdown</h2>
+                        <span class="card-tag">Visitors per Stage</span>
+                    </div>
+                    <div class="dual-chart-layout">
+                        <div class="canvas-wrapper-sm">
+                            <canvas id="funnelDoughnutChart" aria-label="Funnel stage doughnut chart"></canvas>
+                        </div>
+                        <div class="funnel-legend" id="funnel-legend"></div>
+                    </div>
+                </div>
+
+                <!-- Anomalies -->
                 <div class="chart-card glassmorphic anomalies-card">
                     <div class="card-header border-bottom">
                         <h2><i class="fa-solid fa-triangle-exclamation text-warning"></i> Active Store Anomalies</h2>
                         <span class="anomalies-count" id="anomaly-badge">0 Alerts</span>
                     </div>
-                    <div class="anomalies-list" id="anomalies-container">
+                    <div class="anomalies-list" id="anomalies-container" aria-live="polite">
                         <div class="anomaly-empty">
                             <i class="fa-solid fa-circle-check text-success"></i>
                             <p>All store operations running smoothly. No active anomalies.</p>
                         </div>
                     </div>
                 </div>
+
             </div>
         </main>
+
+        <!-- Footer -->
+        <footer class="dashboard-footer">
+            <span>APEX Intelligence &copy; 2026</span>
+            <span id="footer-data-date" class="footer-data-date"></span>
+            <span>Powered by <strong>Store Intelligence API</strong></span>
+        </footer>
     </div>
 
     <!-- Script -->

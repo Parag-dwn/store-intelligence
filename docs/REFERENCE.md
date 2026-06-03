@@ -132,6 +132,9 @@ This reference guide provides a complete mapping of all functions in the Store I
 
 ## 2. API Analytics Layer (`app/`)
 
+> [!NOTE]
+> All store-specific endpoints (`/metrics`, `/funnel`, `/heatmap`) accept an optional `?date=YYYY-MM-DD` query parameter. When omitted, `get_target_date()` in `database.py` automatically resolves to the most recent calendar day that has event data for that store.
+
 ### Database Infrastructure
 
 #### `database.py`
@@ -142,6 +145,31 @@ This reference guide provides a complete mapping of all functions in the Store I
 *   **Output**: `None`.
 *   **Execution Logic**:
     *   Executes SQL scripts creating the `events` table (indexing `store_id`, `visitor_id`, `event_type`, and `timestamp`) and the `pos_transactions` table. This ensures that analytical API calculations run in less than a millisecond.
+
+##### [get_target_date()](file:///d:/store-intelligence/app/database.py)
+*   **Purpose**: Resolves the calendar day to use for filtered analytics queries.
+*   **Parameters**:
+    *   `db`: Active aiosqlite database connection.
+    *   `store_id` (`str`): Target store identifier.
+    *   `date` (`str | None`): Explicit date string in `YYYY-MM-DD` format, or `None`.
+*   **Output**: `str`: A `YYYY-MM-DD` date string. Returns the provided `date` if set, otherwise queries `MAX(date(timestamp))` from the events table for the given store.
+*   **Execution Logic**: Allows the API to serve historical CCTV dataset analysis by defaulting to the latest available data day rather than the real calendar today.
+
+---
+
+### Store Listing
+
+#### `metrics.py`
+
+##### [get_stores()](file:///d:/store-intelligence/app/metrics.py#L6-L16)
+*   **Purpose**: Returns a deduplicated list of all store IDs present in the database.
+*   **Endpoint**: `GET /stores`
+*   **Parameters**: None.
+*   **Output**: `dict`:
+    ```json
+    { "stores": ["ST1008", "STORE_BLR_002"] }
+    ```
+*   **Execution Logic**: Performs a `UNION` query across the `events` and `pos_transactions` tables to return all unique `store_id` values. Used by the dashboard to dynamically populate the store selector dropdown.
 
 ---
 
@@ -160,11 +188,12 @@ This reference guide provides a complete mapping of all functions in the Store I
 
 #### `metrics.py`
 
-##### [get_metrics()](file:///d:/store-intelligence/app/metrics.py#L6-L74)
-*   **Purpose**: Aggregates raw event records into high-level retail metrics for the current calendar day.
+##### [get_metrics()](file:///d:/store-intelligence/app/metrics.py#L18-L87)
+*   **Purpose**: Aggregates raw event records into high-level retail metrics for a target calendar day.
 *   **Endpoint**: `GET /stores/{store_id}/metrics`
 *   **Parameters**:
     *   `store_id` (`str`): Target store identifier.
+    *   `date` (`str`, optional): Filter to a specific `YYYY-MM-DD` date. Defaults to the latest available day.
 *   **Output**: `dict`: Aggregated store metrics:
     ```json
     {
@@ -176,11 +205,11 @@ This reference guide provides a complete mapping of all functions in the Store I
     }
     ```
 *   **Execution Logic**:
-    1.  *Unique Visitors*: Performs a distinct count on `visitor_id` for customer `ENTRY` events today.
-    2.  *Conversion Rate*: Counts POS transaction logs matching today's date, divided by unique visitors.
-    3.  *Avg Dwell*: Groups customer `ZONE_DWELL` and `ZONE_EXIT` events by `zone_id` and calculates their averages.
-    4.  *Queue Depth*: Returns the latest `queue_depth` from the `BILLING_QUEUE_JOIN` events.
-    5.  *Abandonment Rate*: Divides today's `BILLING_QUEUE_ABANDON` count by `BILLING_QUEUE_JOIN` counts.
+    1.  *Unique Visitors*: Distinct count on `visitor_id` for customer `ENTRY` events on target date.
+    2.  *Conversion Rate*: Count of POS transactions on target date ÷ unique visitors.
+    3.  *Avg Dwell*: Groups `ZONE_DWELL` and `ZONE_EXIT` events by `zone_id`, returns average `dwell_ms`.
+    4.  *Queue Depth*: Latest `queue_depth` value from `BILLING_QUEUE_JOIN` events.
+    5.  *Abandonment Rate*: `BILLING_QUEUE_ABANDON` ÷ `BILLING_QUEUE_JOIN` on target date.
 
 ---
 
@@ -207,30 +236,154 @@ This reference guide provides a complete mapping of all functions in the Store I
 
 #### `heatmap.py`
 
-##### [get_heatmap()](file:///d:/store-intelligence/app/heatmap.py#L6-L40)
-*   **Purpose**: Renders spatial customer density scores and average zone dwell times.
+##### [get_heatmap()](file:///d:/store-intelligence/app/heatmap.py#L6-L47)
+*   **Purpose**: Renders spatial customer density scores, average zone dwell times, and total session count.
 *   **Endpoint**: `GET /stores/{store_id}/heatmap`
 *   **Parameters**:
     *   `store_id` (`str`): Target store identifier.
-*   **Output**: `dict`: Normalized density scores per zone:
-    *   *normalized_score*: Scaled between `0` (lowest visited zone) and `100` (highest visited zone).
-    *   *data_confidence*: Flag set to `True` if customer sessions are greater than or equal to `20`.
+    *   `date` (`str`, optional): Filter to a specific `YYYY-MM-DD` date. Defaults to the latest available day.
+*   **Output**: `dict`:
+    ```json
+    {
+      "data_confidence": true,
+      "total_sessions": 87,
+      "zones": [
+        { "zone_id": "SKINCARE", "frequency": 54, "normalized_score": 100, "avg_dwell_ms": 48200.0 },
+        { "zone_id": "MAKEUP",   "frequency": 31, "normalized_score": 57,  "avg_dwell_ms": 65000.0 }
+      ]
+    }
+    ```
+*   **Field Descriptions**:
+    *   `total_sessions` — Distinct non-staff visitor count. Used as the **Total Sessions KPI** in the dashboard.
+    *   `normalized_score` — Zone frequency scaled 0–100 relative to the highest-frequency zone.
+    *   `data_confidence` — `true` when `total_sessions ≥ 20`.
+    *   `frequency` — Raw visit event count for the zone on target date.
+    *   `avg_dwell_ms` — Average milliseconds spent by visitors in the zone.
 
 #### `anomalies.py`
 
-##### [get_anomalies()](file:///d:/store-intelligence/app/anomalies.py#L7-L53)
+##### [get_anomalies()](file:///d:/store-intelligence/app/anomalies.py#L7-L88)
 *   **Purpose**: Scans active SQL records for anomalies that require operational attention.
 *   **Endpoint**: `GET /stores/{store_id}/anomalies`
 *   **Parameters**:
     *   `store_id` (`str`): Target store identifier.
-*   **Output**: `dict`: A list of active anomalies:
-    *   `BILLING_QUEUE_SPIKE` (Severity: `WARN`): Triggered if active queue depth is greater than `5`.
-    *   `DEAD_ZONE` (Severity: `WARN`): Triggered if a specific layout zone has received zero visitor interactions in the last 30 minutes.
-    *   `CONVERSION_DROP` (Severity: `INFO`): Triggered if store conversion rates track below expected averages.
+*   **Output**: `dict` — Each anomaly object contains `type`, `severity`, `description`, and `suggested_action`:
+    ```json
+    {
+      "anomalies": [
+        {
+          "type": "BILLING_QUEUE_SPIKE",
+          "severity": "WARN",
+          "description": "Queue depth is 7, higher than average.",
+          "suggested_action": "Deploy additional staff to billing counter."
+        }
+      ]
+    }
+    ```
+*   **Anomaly Types**:
+    *   `BILLING_QUEUE_SPIKE` (`WARN`) — Queue depth exceeds 5 shoppers.
+    *   `DEAD_ZONE` (`WARN`) — No customer visits to a zone in over 30 minutes.
+    *   `CONVERSION_DROP` (`INFO`) — Conversion rate tracking below expected average.
+*   **Time Resolution**: Uses the database's `MAX(timestamp)` to determine simulated "now" for historical datasets. Falls back to real system time for live feeds.
+
+#### `health.py`
+
+##### [get_health()](file:///d:/store-intelligence/app/health.py#L7-L34)
+*   **Purpose**: Returns the overall system health status and active feed warnings.
+*   **Endpoint**: `GET /health`
+*   **Parameters**: None.
+*   **Output**: `dict`:
+    ```json
+    {
+      "status": "ok",
+      "database": "connected",
+      "warnings": [
+        "STALE_FEED: Store STORE_BLR_002 lag is 4450.9 minutes."
+      ]
+    }
+    ```
+*   **Field Descriptions**:
+    *   `status` — `"ok"` if the database is reachable; `"error"` with the exception string otherwise.
+    *   `database` — `"connected"` or the error string from the exception.
+    *   `warnings` — A list of `STALE_FEED` strings for stores whose last ingested event is between 10 minutes and 30 days old. Feeds older than 30 days are treated as historical review datasets and excluded from warnings.
+*   **Dashboard Behavior**: The Health Banner panel in the dashboard is only rendered when `warnings` is non-empty or `status ≠ "ok"`.
 
 ---
 
-## 3. Operations Manual — How to Run the Project
+## 3. UI Dashboard Layer (`dashboard/`)
+
+The dashboard is served as a static file mount at `/dashboard/` by FastAPI. It is a single-page application written in Vanilla JavaScript that polls all API endpoints every 5 seconds.
+
+### `app.js` — Function Reference
+
+#### [fetchAvailableStores()](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Populates the store selector dropdown from the API.
+*   **Calls**: `GET /stores`
+*   **Execution Logic**: Fetches the stores list, clears and re-renders the `<select>` options, and sets `activeStoreId` to the first available store if the current selection is no longer valid.
+
+#### [initializeCharts()](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Creates and configures both Chart.js instances on page load.
+*   **Charts Created**:
+    *   `dwellChartInstance` — Bar chart on `<canvas id="dwellChart">` for average dwell seconds per zone.
+    *   `funnelDoughnutInstance` — Doughnut chart on `<canvas id="funnelDoughnutChart">` for funnel stage visitor distribution.
+
+#### [fetchDashboardData()](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Main data fetch loop. Calls all 5 store-specific endpoints and the health endpoint concurrently and routes responses to their respective render functions.
+*   **Calls** (all in parallel via `Promise.all`):
+    *   `GET /stores/{id}/metrics?date=...`
+    *   `GET /stores/{id}/funnel?date=...`
+    *   `GET /stores/{id}/heatmap?date=...`
+    *   `GET /stores/{id}/anomalies`
+    *   `GET /health`
+*   **Execution Logic**: Guards against concurrent calls with `isRefreshing` flag. Triggers sync spinner animation. On failure, calls `updateStatusBar(false, ...)` and sets pulse dot red.
+
+#### [updateStatusBar(isOnline, message)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Updates the sticky top status bar and pulse dot color.
+*   **Parameters**: `isOnline` (`bool`), `message` (`str`).
+*   **Behavior**: Hides the bar (`height: 0`) when online; shows red banner with retry countdown when offline.
+
+#### [updateHealthPanel(health)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Renders or hides the system health warning banner using data from `GET /health`.
+*   **Behavior**: The panel is hidden when `status === "ok"` and `warnings.length === 0`. Otherwise it renders DB status badge, service status badge, and each warning string.
+
+#### [updateMetricsCards(metrics, funnel, heatmap)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Animates all 6 KPI card values using data from three different endpoints.
+*   **Data Mapping**:
+    *   `kpi-visitors` ← `metrics.unique_visitors`
+    *   `kpi-sessions` ← `heatmap.total_sessions`
+    *   `kpi-transactions` ← `funnel.funnel["Purchase"].count`
+    *   `kpi-conversion` ← `metrics.conversion_rate × 100`
+    *   `kpi-queue` ← `metrics.queue_depth`
+    *   `kpi-abandon` ← `metrics.abandonment_rate × 100`
+
+#### [updateFunnel(funnelData)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Renders horizontal funnel bar rows from `GET /funnel`.
+*   **Behavior**: Each row shows stage name, a proportional colored bar, count label, and drop-off percentage. Rows with `drop_off_pct > 60` receive a warning color class.
+
+#### [updateFunnelDoughnut(funnelData)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Updates the Chart.js doughnut instance and custom legend from `GET /funnel`.
+*   **Behavior**: Maps stage names and visitor counts into the doughnut dataset. Renders a custom HTML legend with colored dots and visitor counts.
+
+#### [updateHeatmap(heatmapData)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Renders the zone density heatmap from `GET /heatmap`.
+*   **Behavior**: Zones are sorted by `normalized_score` descending and rendered with rank badge, zone name, visit frequency chip, avg dwell chip, and a color-gradient progress bar (blue at rank 1, progressing toward red as rank increases).
+*   **Also renders**: The `total_sessions` label and `data_confidence` badge.
+
+#### [updateDwellChart(metrics)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Updates the dwell time bar chart from `metrics.avg_dwell_per_zone`.
+*   **Behavior**: Converts milliseconds to seconds. Colors each bar using a heat gradient: bars with higher dwell time shift from blue toward red using HSL interpolation.
+
+#### [updateAnomalies(anomaliesData)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Renders the anomalies list from `GET /anomalies`.
+*   **Behavior**: Sorts anomalies by severity (`CRITICAL → WARN → INFO`). Each item renders with a severity-colored left border, icon, severity chip badge, description, and suggested action. Badge shows `N Alerts` or `0 Alerts` in green.
+
+#### [animateValue(id, targetVal)](file:///d:/store-intelligence/dashboard/app.js) / [animatePercentage(id, targetVal)](file:///d:/store-intelligence/dashboard/app.js)
+*   **Purpose**: Smoothly animates numeric counter transitions on KPI cards.
+*   **Algorithm**: Ease-out quadratic over 800ms using `requestAnimationFrame`.
+
+---
+
+## 4. Operations Manual — How to Run the Project
 
 Follow these steps to run the end-to-end pipeline on your system.
 
@@ -271,13 +424,24 @@ Once the database has been seeded with events, launch the FastAPI server using U
 
 ```powershell
 # Start the Uvicorn API server on local port 8000
-uvicorn app.main:app --reload --port 8000
+.venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
 
 #### Verifying API Endpoints
-*   **Interactive Documentation**: Open your browser and navigate to `http://127.0.0.1:8000/docs` to test endpoints interactively.
-*   **Retrieve Real-Time Metrics**: Visit `http://127.0.0.1:8000/stores/ST1008/metrics` to view today's aggregated KPIs.
-*   **Retrieve Anomalies**: Visit `http://127.0.0.1:8000/stores/ST1008/anomalies` to see active alerts.
+
+| URL | What to Expect |
+|-----|----------------|
+| `http://localhost:8000/docs` | Interactive Swagger UI for all endpoints |
+| `http://localhost:8000/dashboard/` | Live APEX Intelligence dashboard |
+| `http://localhost:8000/stores` | JSON list of all store IDs |
+| `http://localhost:8000/stores/ST1008/metrics` | Today's aggregated KPIs |
+| `http://localhost:8000/stores/ST1008/funnel` | Conversion funnel drop-offs |
+| `http://localhost:8000/stores/ST1008/heatmap` | Zone density + total sessions |
+| `http://localhost:8000/stores/ST1008/anomalies` | Active store alerts |
+| `http://localhost:8000/health` | System health + stale feed warnings |
+
+> [!TIP]
+> All store analytics endpoints support date filtering: `http://localhost:8000/stores/ST1008/metrics?date=2026-05-29`
 
 ---
 
