@@ -1,0 +1,22 @@
+.git
+.gitignore
+.venv
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*.zip
+CCTV Footage/
+CCTV Footage-*.zip
+output/
+*.db
+.env
+.env.*
+Dockerfile
+docker-compose.yml
+implementation_plan.md
+task.md
+walkthrough.md

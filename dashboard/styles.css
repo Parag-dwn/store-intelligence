@@ -188,6 +188,46 @@ body {
     gap: 10px;
 }
 
+.store-selector-wrapper {
+    background: rgba(99, 102, 241, 0.12);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    padding: 8px 16px;
+    border-radius: 30px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+}
+
+.store-selector-wrapper:hover {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+}
+
+.selector-icon {
+    font-size: 0.95rem;
+    color: var(--accent-cyan);
+}
+
+.store-select-dropdown {
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-family: var(--font-outfit);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+    padding-right: 4px;
+}
+
+.store-select-dropdown option {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: var(--font-outfit);
+    font-weight: 500;
+}
+
 .pulse-dot {
     width: 8px;
     height: 8px;

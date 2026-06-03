@@ -1,34 +1,30 @@
-# PROMPT: Create a production-ready Dockerfile for containerizing the Store Intelligence FastAPI application.
-# CHANGES MADE: Implemented a multi-stage Dockerfile that uses python:3.12-slim, installs build dependencies, copies the application, and sets up uvicorn to serve the API.
+# Optimized single-stage Dockerfile for containerizing the Store Intelligence FastAPI application.
+# Uses Astral uv to install dependencies directly into the system Python, avoiding heavy venv layer copying.
 
-FROM python:3.12-slim as builder
+FROM python:3.12-slim
 
 WORKDIR /app
 
+# Install system dependencies needed for OpenCV / GUI libraries
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libgl1-mesa-glx \
+    libgl1 \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Astral uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Copy only the requirements file
 COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
 
-FROM python:3.12-slim as runner
+# Install dependencies using uv directly into system python (fast, lightweight, no venv overhead)
+# Pre-install CPU-only PyTorch and Torchvision to save gigabytes of space and prevent WSL resource exhaust crashes
+RUN uv pip install --system --no-cache --index-url https://download.pytorch.org/whl/cpu torch torchvision
+RUN uv pip install --system --no-cache -r requirements.txt
 
-WORKDIR /app
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1-mesa-glx \
-    libglib2.0-0 \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=builder /root/.local /root/.local
-COPY --from=builder /app /app
-
-ENV PATH=/root/.local/bin:$PATH
 ENV PYTHONUNBUFFERED=1
 
+# Copy application source code
 COPY app/ ./app/
 COPY data/ ./data/
 COPY pipeline/ ./pipeline/

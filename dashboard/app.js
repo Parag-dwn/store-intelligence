@@ -1,6 +1,4 @@
-/* Store Intelligence Live Dashboard — Dynamic Logic Engine */
-
-const STORE_ID = "ST1008";
+let activeStoreId = "ST1008";
 const BASE_URL = "http://localhost:8000";
 const POLLING_INTERVAL_MS = 5000;
 
@@ -11,11 +9,57 @@ let isRefreshing = false;
 document.addEventListener("DOMContentLoaded", () => {
     // Initial Render
     initializeChart();
-    fetchDashboardData();
+    
+    // Fetch available store IDs and populate selector
+    fetchAvailableStores().then(() => {
+        fetchDashboardData();
+    });
+
+    // Handle change of store
+    const storeSelector = document.getElementById("store-selector");
+    if (storeSelector) {
+        storeSelector.addEventListener("change", (e) => {
+            activeStoreId = e.target.value;
+            fetchDashboardData();
+        });
+    }
 
     // Set polling loop
     setInterval(fetchDashboardData, POLLING_INTERVAL_MS);
 });
+
+async function fetchAvailableStores() {
+    try {
+        const res = await fetch(`${BASE_URL}/stores`);
+        if (!res.ok) throw new Error("Could not fetch stores list");
+        
+        const data = await res.json();
+        const stores = data.stores || [];
+        
+        const storeSelector = document.getElementById("store-selector");
+        if (storeSelector && stores.length > 0) {
+            const currentSel = activeStoreId;
+            storeSelector.innerHTML = "";
+            
+            stores.forEach(store => {
+                const opt = document.createElement("option");
+                opt.value = store;
+                opt.innerText = store;
+                if (store === currentSel) {
+                    opt.selected = true;
+                }
+                storeSelector.appendChild(opt);
+            });
+            
+            if (!stores.includes(currentSel)) {
+                activeStoreId = stores[0];
+                storeSelector.value = activeStoreId;
+            }
+        }
+    } catch (err) {
+        console.error("Failed to load stores list:", err);
+    }
+}
 
 // Initialize Chart.js
 function initializeChart() {
@@ -82,10 +126,10 @@ async function fetchDashboardData() {
 
     try {
         const [metricsRes, funnelRes, heatmapRes, anomaliesRes, healthRes] = await Promise.all([
-            fetch(`${BASE_URL}/stores/${STORE_ID}/metrics`),
-            fetch(`${BASE_URL}/stores/${STORE_ID}/funnel`),
-            fetch(`${BASE_URL}/stores/${STORE_ID}/heatmap`),
-            fetch(`${BASE_URL}/stores/${STORE_ID}/anomalies`),
+            fetch(`${BASE_URL}/stores/${activeStoreId}/metrics`),
+            fetch(`${BASE_URL}/stores/${activeStoreId}/funnel`),
+            fetch(`${BASE_URL}/stores/${activeStoreId}/heatmap`),
+            fetch(`${BASE_URL}/stores/${activeStoreId}/anomalies`),
             fetch(`${BASE_URL}/health`)
         ]);
 

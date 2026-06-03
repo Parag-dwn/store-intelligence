@@ -3,6 +3,18 @@ from app.database import get_db, get_target_date
 
 router = APIRouter()
 
+@router.get("/stores", summary="Get list of all active store IDs")
+async def get_stores():
+    async with await get_db() as db:
+        cursor = await db.execute("""
+            SELECT store_id FROM events
+            UNION
+            SELECT store_id FROM pos_transactions
+        """)
+        rows = await cursor.fetchall()
+        store_ids = [row['store_id'] for row in rows]
+        return {"stores": store_ids}
+
 @router.get("/stores/{store_id}/metrics", summary="Get real-time store metrics")
 async def get_metrics(store_id: str, date: str = None):
     async with await get_db() as db:
