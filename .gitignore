@@ -49,8 +49,8 @@ CCTV Footage/
 *.pt
 
 # Generated Pipeline Outputs
-output/
-events.jsonl
+# output/
+# events.jsonl
 dummy_output.jsonl
 
 # Operating System Files
