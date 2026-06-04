@@ -233,12 +233,99 @@
             </div>
         </main>
 
+        <!-- ✨ AI Insights Section -->
+        <section class="ai-insights-section" aria-label="AI-powered store analysis">
+            <div class="ai-insights-card glassmorphic" id="ai-insights-card">
+                <div class="ai-card-header">
+                    <div class="ai-card-title">
+                        <span class="ai-sparkle-icon">✨</span>
+                        <h2>AI Store Analysis</h2>
+                        <span class="ai-powered-badge">Powered by Gemini</span>
+                    </div>
+                    <div class="ai-card-actions">
+                        <span class="ai-context-date" id="ai-context-date"></span>
+                        <button id="ai-refresh-btn" class="ai-refresh-btn" title="Refresh AI analysis">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            Refresh Analysis
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Loading State -->
+                <div class="ai-loading" id="ai-loading">
+                    <div class="ai-loading-dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <p>Gemini is analysing your store data...</p>
+                </div>
+
+                <!-- No Key State -->
+                <div class="ai-no-key" id="ai-no-key" style="display:none;">
+                    <i class="fa-solid fa-key"></i>
+                    <div>
+                        <p><strong>GEMINI_API_KEY not set</strong></p>
+                        <p>Set the <code>GEMINI_API_KEY</code> environment variable and restart the server to enable AI features. Get a free key at <a href="https://aistudio.google.com" target="_blank">aistudio.google.com</a>.</p>
+                    </div>
+                </div>
+
+                <!-- Insights Grid -->
+                <div class="ai-insights-grid" id="ai-insights-grid" style="display:none;"></div>
+
+                <!-- Priority Action -->
+                <div class="ai-priority-action" id="ai-priority-action" style="display:none;">
+                    <i class="fa-solid fa-bolt"></i>
+                    <div>
+                        <span class="ai-priority-label">Priority Action</span>
+                        <p id="ai-priority-text"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- Footer -->
         <footer class="dashboard-footer">
             <span>APEX Intelligence &copy; 2026</span>
             <span id="footer-data-date" class="footer-data-date"></span>
-            <span>Powered by <strong>Store Intelligence API</strong></span>
+            <span>Powered by <strong>Store Intelligence API</strong> &amp; <strong>Google Gemini</strong></span>
         </footer>
+    </div>
+
+    <!-- Floating AI Chat Button -->
+    <button id="ai-chat-fab" class="ai-chat-fab" title="Ask AI about your store" aria-label="Open AI Chat">
+        <i class="fa-solid fa-comment-dots" id="ai-fab-icon"></i>
+    </button>
+
+    <!-- AI Chat Panel -->
+    <div id="ai-chat-panel" class="ai-chat-panel" aria-label="AI Store Copilot chat panel" role="dialog">
+        <div class="ai-chat-panel-header">
+            <div class="ai-chat-panel-title">
+                <span class="ai-sparkle-icon">✨</span>
+                <span>Store Copilot</span>
+                <span class="ai-powered-badge">Gemini</span>
+            </div>
+            <button id="ai-chat-close" class="ai-chat-close" aria-label="Close chat">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="ai-chat-messages" id="ai-chat-messages">
+            <div class="ai-chat-bubble ai-chat-bubble-ai">
+                <span class="ai-bubble-avatar">✨</span>
+                <div class="ai-bubble-text">Hi! I'm your Store Copilot. Ask me anything about <strong id="ai-chat-store-label">your store</strong> — conversion rates, queue issues, zone performance, or what to do next.</div>
+            </div>
+        </div>
+        <form id="ai-chat-form" class="ai-chat-input-row" autocomplete="off">
+            <input
+                type="text"
+                id="ai-chat-input"
+                class="ai-chat-input"
+                placeholder="Ask about your store..."
+                maxlength="300"
+                aria-label="Chat input"
+            />
+            <button type="submit" id="ai-chat-send" class="ai-chat-send" aria-label="Send message">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </form>
     </div>
 
     <!-- Script -->

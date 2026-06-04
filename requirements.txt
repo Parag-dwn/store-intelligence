@@ -10,3 +10,4 @@ pytest
 pytest-asyncio
 httpx
 structlog
+google-genai

@@ -19,6 +19,7 @@ let dwellChartInstance = null;
 let funnelDoughnutInstance = null;
 let isRefreshing = false;
 let lastFetchedMetrics = null;   // cache for cross-render use
+let aiInsightsLoaded = false;    // prevent redundant AI calls on polling
 
 // ──────────────────────────────────────────────
 // Bootstrap
@@ -30,7 +31,12 @@ document.addEventListener("DOMContentLoaded", () => {
     // Store selector
     document.getElementById("store-selector")?.addEventListener("change", (e) => {
         activeStoreId = e.target.value;
+        aiInsightsLoaded = false;   // force AI refresh on store switch
         fetchDashboardData();
+        fetchAIInsights();
+        // Update chat panel store label
+        const lbl = document.getElementById("ai-chat-store-label");
+        if (lbl) lbl.textContent = activeStoreId;
     });
 
     // Date selector
@@ -46,6 +52,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (dateSel) dateSel.value = "";
         fetchDashboardData();
     });
+
+    // AI Chat init
+    initAIChat();
+
+    // Load AI insights on start
+    fetchAIInsights();
+
+    // AI Refresh button
+    document.getElementById("ai-refresh-btn")?.addEventListener("click", () => fetchAIInsights(true));
 
     setInterval(fetchDashboardData, POLLING_INTERVAL_MS);
 });
@@ -576,6 +591,228 @@ function updateFooterDate(metrics) {
     } else {
         el.innerText = `📅 Showing latest available day`;
     }
+}
+
+// ──────────────────────────────────────────────
+// 13. AI Insights  [GET /stores/{id}/ai/insights]
+// ──────────────────────────────────────────────
+async function fetchAIInsights(force = false) {
+    if (aiInsightsLoaded && !force) return;
+
+    const loading   = document.getElementById("ai-loading");
+    const noKey     = document.getElementById("ai-no-key");
+    const grid      = document.getElementById("ai-insights-grid");
+    const priority  = document.getElementById("ai-priority-action");
+    const priorityText = document.getElementById("ai-priority-text");
+    const dateLabel = document.getElementById("ai-context-date");
+    const btn       = document.getElementById("ai-refresh-btn");
+
+    // Show loading
+    if (loading)  { loading.style.display  = "flex"; }
+    if (noKey)    { noKey.style.display    = "none"; }
+    if (grid)     { grid.style.display     = "none"; }
+    if (priority) { priority.style.display = "none"; }
+    if (btn)      { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Analysing...'; }
+
+    try {
+        const res = await fetch(`${BASE_URL}/stores/${activeStoreId}/ai/insights`);
+        const data = await res.json();
+
+        if (!res.ok) {
+            if (res.status === 503) {
+                // Missing or invalid API key
+                if (loading) loading.style.display = "none";
+                if (noKey) {
+                    const hint = (data.detail && data.detail.hint) ? data.detail.hint : "Set GEMINI_API_KEY in your environment.";
+                    noKey.querySelector("p:last-child").innerHTML = hint + ' Get a correct key (starts with <code>AIza</code>) at <a href="https://aistudio.google.com" target="_blank">aistudio.google.com</a>.';
+                    noKey.style.display = "flex";
+                }
+            } else if (res.status === 429) {
+                // Rate limited — show countdown
+                const retryAfter = (data.detail && data.detail.retry_after_seconds) ? data.detail.retry_after_seconds : 60;
+                if (loading) {
+                    loading.innerHTML = `<i class="fa-solid fa-clock" style="color:var(--color-warning);font-size:1.4rem;"></i><p style="color:var(--color-warning);">All Gemini models rate-limited. Retrying in <span id="ai-countdown">${retryAfter}</span>s...</p>`;
+                    loading.style.display = "flex";
+                }
+                startCountdown(retryAfter, "ai-countdown", () => fetchAIInsights(true));
+            } else {
+                throw new Error((data.detail && data.detail.error) || data.detail || "AI endpoint error");
+            }
+            return;
+        }
+
+        // Date label + model badge
+        if (dateLabel && data.data_date) {
+            dateLabel.textContent = `📅 ${data.data_date}${data.model_used ? ' · ' + data.model_used : ''}`;
+        }
+
+        // Render insight cards
+        const insights = data.insights || [];
+        if (grid && insights.length > 0) {
+            const severityIcon = { info: "fa-circle-info", warn: "fa-triangle-exclamation", critical: "fa-radiation" };
+            const severityColor = { info: "ai-insight-info", warn: "ai-insight-warn", critical: "ai-insight-critical" };
+
+            grid.innerHTML = insights.map((ins, i) => `
+                <div class="ai-insight-item ${severityColor[ins.severity] || 'ai-insight-info'}">
+                    <div class="ai-insight-header">
+                        <span class="ai-insight-number">${String(i + 1).padStart(2, '0')}</span>
+                        <i class="fa-solid ${severityIcon[ins.severity] || 'fa-circle-info'} ai-insight-icon"></i>
+                        <span class="ai-insight-title">${ins.title}</span>
+                    </div>
+                    <p class="ai-insight-detail">${ins.detail}</p>
+                </div>
+            `).join("");
+            grid.style.display = "grid";
+        }
+
+        // Priority action
+        if (priority && priorityText && data.priority_action) {
+            priorityText.textContent = data.priority_action;
+            priority.style.display = "flex";
+        }
+
+        if (loading) loading.style.display = "none";
+        aiInsightsLoaded = true;
+
+    } catch (err) {
+        console.error("AI insights error:", err);
+        if (loading) {
+            loading.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color:var(--color-danger);font-size:1.4rem;"></i><p style="color:var(--color-danger);">Could not load AI analysis. ${err.message}</p>`;
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Refresh Analysis';
+        }
+    }
+}
+
+// ──────────────────────────────────────────────
+// 14. AI Chat Panel
+// ──────────────────────────────────────────────
+function initAIChat() {
+    const fab       = document.getElementById("ai-chat-fab");
+    const panel     = document.getElementById("ai-chat-panel");
+    const closeBtn  = document.getElementById("ai-chat-close");
+    const form      = document.getElementById("ai-chat-form");
+    const input     = document.getElementById("ai-chat-input");
+    const messages  = document.getElementById("ai-chat-messages");
+    const storeLabel = document.getElementById("ai-chat-store-label");
+    if (storeLabel) storeLabel.textContent = activeStoreId;
+
+    let isOpen = false;
+
+    function openPanel() {
+        isOpen = true;
+        panel?.classList.add("ai-chat-panel-open");
+        fab?.classList.add("ai-chat-fab-active");
+        document.getElementById("ai-fab-icon")?.classList.replace("fa-comment-dots", "fa-xmark");
+        input?.focus();
+    }
+
+    function closePanel() {
+        isOpen = false;
+        panel?.classList.remove("ai-chat-panel-open");
+        fab?.classList.remove("ai-chat-fab-active");
+        document.getElementById("ai-fab-icon")?.classList.replace("fa-xmark", "fa-comment-dots");
+    }
+
+    fab?.addEventListener("click", () => isOpen ? closePanel() : openPanel());
+    closeBtn?.addEventListener("click", closePanel);
+
+    // Close on outside click
+    document.addEventListener("click", (e) => {
+        if (isOpen && !panel?.contains(e.target) && e.target !== fab && !fab?.contains(e.target)) {
+            closePanel();
+        }
+    });
+
+    function appendMessage(role, text, isTyping = false) {
+        const wrap = document.createElement("div");
+        wrap.className = `ai-chat-bubble ai-chat-bubble-${role}`;
+        if (role === "ai") {
+            wrap.innerHTML = `<span class="ai-bubble-avatar">✨</span><div class="ai-bubble-text">${isTyping ? '<span class="ai-typing-indicator"><span></span><span></span><span></span></span>' : escapeHtml(text)}</div>`;
+        } else {
+            wrap.innerHTML = `<div class="ai-bubble-text">${escapeHtml(text)}</div><span class="ai-bubble-avatar user-avatar"><i class="fa-solid fa-user"></i></span>`;
+        }
+        messages?.appendChild(wrap);
+        messages?.scrollTo({ top: messages.scrollHeight, behavior: "smooth" });
+        return wrap;
+    }
+
+    form?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const question = input?.value.trim();
+        if (!question) return;
+
+        input.value = "";
+        input.disabled = true;
+        document.getElementById("ai-chat-send").disabled = true;
+
+        // Show user message
+        appendMessage("user", question);
+
+        // Show typing indicator
+        const typingBubble = appendMessage("ai", "", true);
+
+        try {
+            const res = await fetch(`${BASE_URL}/stores/${activeStoreId}/ai/chat`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question })
+            });
+            const data = await res.json();
+
+            // Replace typing indicator with real answer
+            const bubbleText = typingBubble.querySelector(".ai-bubble-text");
+            if (bubbleText) {
+                if (res.ok) {
+                    bubbleText.textContent = data.answer || "I couldn't generate a response.";
+                } else if (res.status === 503) {
+                    const hint = data.detail && data.detail.hint ? data.detail.hint : 'GEMINI_API_KEY not configured.';
+                    bubbleText.innerHTML = `⚠️ ${escapeHtml(hint)} <a href="https://aistudio.google.com" target="_blank">Get a free key here</a>.`;
+                } else if (res.status === 429) {
+                    const retryAfter = data.detail && data.detail.retry_after_seconds ? data.detail.retry_after_seconds : 60;
+                    bubbleText.textContent = `All Gemini models are rate-limited right now. Please try again in ~${retryAfter}s.`;
+                } else {
+                    bubbleText.textContent = "Sorry, I ran into an error. Please try again.";
+                }
+            }
+        } catch (err) {
+            const bubbleText = typingBubble.querySelector(".ai-bubble-text");
+            if (bubbleText) bubbleText.textContent = "Connection error. Is the API server running?";
+        } finally {
+            input.disabled = false;
+            document.getElementById("ai-chat-send").disabled = false;
+            input.focus();
+            messages?.scrollTo({ top: messages.scrollHeight, behavior: "smooth" });
+        }
+    });
+}
+
+// ──────────────────────────────────────────────
+// Utility: Rate-limit countdown timer
+// ──────────────────────────────────────────────
+function startCountdown(seconds, elementId, onComplete) {
+    let remaining = seconds;
+    const interval = setInterval(() => {
+        remaining--;
+        const el = document.getElementById(elementId);
+        if (el) el.textContent = remaining;
+        if (remaining <= 0) {
+            clearInterval(interval);
+            if (onComplete) onComplete();
+        }
+    }, 1000);
+}
+
+function escapeHtml(text) {
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
 }
 
 // ──────────────────────────────────────────────
